@@ -1,0 +1,12 @@
+train_id,day,from,departs,to,arrives
+T101,Mon,Northgate,06:00,Millbrook,07:10
+T101,Mon,Millbrook,07:20,Northgate,08:30
+T101,Mon,Northgate,08:35,Millbrook,09:45
+T101,Mon,Millbrook,11:30,Northgate,12:40
+T102,Mon,Riverside,06:30,Northgate,07:15
+T102,Mon,Northgate,07:30,Riverside,08:15
+T102,Mon,Millbrook,08:30,Northgate,09:40
+T102,Mon,Northgate,10:00,Riverside,10:45
+T103,Mon,Ashford Park,07:00,Riverside,07:50
+T103,Mon,Riverside,08:05,Ashford Park,08:55
+T103,Mon,Ashford Park,09:10,Riverside,10:00

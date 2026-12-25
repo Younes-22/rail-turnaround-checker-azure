@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rail Turnaround Checker</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/>
+      </svg>
+      <div>
+        <h1>Rail Turnaround Checker</h1>
+        <p>Check a draft timetable before it is published</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="load-sample" class="btn btn-primary">Load sample timetable</button>
+      <label class="btn btn-secondary" for="file-input">Upload CSV</label>
+      <input id="file-input" type="file" accept=".csv,text/csv" hidden>
+    </div>
+  </header>
+
+  <main>
+    <div id="message" class="banner" hidden></div>
+
+    <section id="empty" class="empty">
+      <h2>No timetable loaded</h2>
+      <p>Load the sample (it has deliberate mistakes) or upload a CSV with the columns
+        <code>train_id, day, from, departs, to, arrives</code>.</p>
+    </section>
+
+    <div id="results" hidden>
+      <section class="summary" id="summary"></section>
+
+      <div class="layout">
+        <section class="card">
+          <div class="card-head">
+            <h2>Trips</h2>
+            <span class="muted" id="trip-count"></span>
+          </div>
+          <div class="table-wrap">
+            <table id="trips">
+              <thead>
+                <tr>
+                  <th>Train</th><th>Route</th><th>Departs</th><th>Arrives</th>
+                  <th>Turnaround</th><th>Result</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="side">
+          <section class="card">
+            <div class="card-head"><h2>Add a delay</h2></div>
+            <form id="delay-form" class="form">
+              <label>Trip
+                <select id="delay-trip"></select>
+              </label>
+              <label>Minutes late
+                <input id="delay-mins" type="number" min="0" max="240" value="10">
+              </label>
+              <div class="row">
+                <button class="btn btn-primary" type="submit">Apply delay</button>
+                <button class="btn btn-ghost" type="button" id="delay-clear">Clear</button>
+              </div>
+            </form>
+            <p class="muted small">Later trips on the same train are pushed back if the
+              train cannot make its minimum turnaround time.</p>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2>Station rules</h2></div>
+            <table class="rules">
+              <thead><tr><th>Station</th><th>Min</th><th>Max</th></tr></thead>
+              <tbody id="rules"></tbody>
+            </table>
+            <p class="muted small">Minutes a train should stand at the station between trips.</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer>All timetable data is made up. Demo project.</footer>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
