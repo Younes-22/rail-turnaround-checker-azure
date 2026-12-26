@@ -42,10 +42,7 @@ USER app
 # Document the port (does not publish it by itself). Above 1024, so no root needed.
 EXPOSE 8000
 
-# Docker asks the app "are you healthy?" every 30 seconds by calling /health.
-# The slim image has no curl, so we use Python, which is already installed.
-# --start-period gives the app time to boot before failures count.
-# 3 failed checks in a row mark the container "unhealthy".
+# health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
 

@@ -5,5 +5,9 @@ __pycache__/
 .env
 .env.*
 .pytest_cache/
+# Tests and dev-only files are not needed to run the app
+tests/
+pytest.ini
+requirements-dev.txt
 Dockerfile
 .dockerignore
