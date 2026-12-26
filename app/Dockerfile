@@ -1,8 +1,7 @@
-# Image for the Rail Turnaround Checker.
+# Image for the app.
 # Two stages: "builder" installs the dependencies, "runtime" is what we ship.
-# Later: container health check.
 
-# ---- Stage 1: builder ----
+# Stage 1: builder
 # Installs packages into a virtual environment. Nothing from this stage
 # ends up in the final image except that finished folder.
 FROM python:3.12-slim AS builder
@@ -16,7 +15,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 
-# ---- Stage 2: runtime ----
+# Stage 2 runtime
 FROM python:3.12-slim AS runtime
 
 # No .pyc files written, and logs show up straight away in `docker logs`.
@@ -42,6 +41,13 @@ USER app
 
 # Document the port (does not publish it by itself). Above 1024, so no root needed.
 EXPOSE 8000
+
+# Docker asks the app "are you healthy?" every 30 seconds by calling /health.
+# The slim image has no curl, so we use Python, which is already installed.
+# --start-period gives the app time to boot before failures count.
+# 3 failed checks in a row mark the container "unhealthy".
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
 
 # 0.0.0.0 so the app is reachable from outside the container.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
