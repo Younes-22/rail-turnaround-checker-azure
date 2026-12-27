@@ -21,6 +21,10 @@ __pycache__/
 .pytest_cache/
 .coverage
 
+# Personal working notes (kept locally, not in the repo)
+/DECISIONS.md
+/TODO.md
+
 # Editor / OS
 .vscode/
 .idea/
