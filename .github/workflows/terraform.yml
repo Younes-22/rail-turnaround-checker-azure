@@ -1,0 +1,207 @@
+name: Terraform Deploy
+
+on:
+  workflow_run:
+    workflows:
+      - Build & Push Docker
+    types:
+      - completed
+    branches:
+      - main
+
+  push:
+    branches:
+      - main
+    paths:
+      - 'terraform/**'
+      - '!terraform/bootstrap/**'
+
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: rtc
+  APP_NAME: ca-rtc-prod
+  RESOURCE_GROUP: rg-rtc-prod
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+
+jobs:
+  plan:
+    name: Terraform Plan
+    runs-on: ubuntu-latest
+
+    # A failed image build should not start a deploy.
+    if: >
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+
+    outputs:
+      image_sha: ${{ steps.image.outputs.image_sha }}
+      code_sha: ${{ steps.code.outputs.code_sha }}
+
+    defaults:
+      run:
+        working-directory: ./terraform
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Record the commit being deployed
+        id: code
+        run: echo "code_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Scan Terraform configuration with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: ./terraform
+          scanners: misconfig
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # After an image build, deploy that image. Otherwise (manual run, or a Terraform-only
+      # change) deploy the most recently pushed one.
+      - name: Get image tag
+        id: image
+        env:
+          WORKFLOW_RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          IS_BUILD_RUN: ${{ github.event_name == 'workflow_run' }}
+        run: |
+          if [[ "$IS_BUILD_RUN" == "true" ]]; then
+            IMAGE_SHA="$WORKFLOW_RUN_SHA"
+          else
+            IMAGE_SHA=$(az acr repository show-tags \
+              --name "${{ vars.ACR_NAME }}" \
+              --repository "$IMAGE_NAME" \
+              --orderby time_desc --top 1 \
+              --output tsv)
+          fi
+
+          if [[ -z "$IMAGE_SHA" ]]; then
+            echo "Error: No suitable image tag found in ACR."
+            exit 1
+          fi
+
+          az acr repository show \
+            --name "${{ vars.ACR_NAME }}" \
+            --image "${IMAGE_NAME}:${IMAGE_SHA}" \
+            > /dev/null
+
+          echo "image_sha=$IMAGE_SHA" >> "$GITHUB_OUTPUT"
+          echo "TF_VAR_image_tag=$IMAGE_SHA" >> "$GITHUB_ENV"
+          echo "Verified image tag exists: $IMAGE_SHA"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Format Check
+        run: terraform fmt -check
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan -input=false
+
+      - name: Show plan in the run summary
+        run: |
+          {
+            echo '### Terraform plan'
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save plan
+        uses: actions/upload-artifact@v5
+        with:
+          name: tfplan
+          path: terraform/tfplan
+          retention-days: 1
+
+  apply:
+    name: Terraform Apply
+    needs: plan
+    runs-on: ubuntu-latest
+
+    # Waits for approval in the prod environment.
+    environment: prod
+
+    defaults:
+      run:
+        working-directory: ./terraform
+
+    env:
+      TF_VAR_image_tag: ${{ needs.plan.outputs.image_sha }}
+
+    steps:
+      - name: Checkout the planned commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.code_sha }}
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Get saved plan
+        uses: actions/download-artifact@v5
+        with:
+          name: tfplan
+          path: terraform
+
+      - name: Terraform Apply
+        run: terraform apply -input=false tfplan
+
+      # Terraform ignores the image (the pipeline owns it), so a new image is rolled out here.
+      - name: Deploy image
+        run: |
+          az containerapp update \
+            --name "$APP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "${{ vars.ACR_NAME }}.azurecr.io/${IMAGE_NAME}:${TF_VAR_image_tag}"
+
+      - name: Summary
+        if: success()
+        run: echo "Terraform deployment complete"
+
+      - name: Post-deploy health check
+        run: |
+          APP_URL=$(terraform output -raw app_url)
+          curl --fail --silent --show-error \
+            --retry 12 \
+            --retry-delay 10 \
+            --retry-all-errors \
+            "${APP_URL}/health"
