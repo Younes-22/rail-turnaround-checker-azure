@@ -7,6 +7,6 @@ terraform {
     storage_account_name = "strtctfstate02cdc38a"
     container_name       = "tfstate"
     key                  = "prod.tfstate" # file name inside the container
-    use_azuread_auth     = true # reads/writes with my login instead of storage access key
+    use_azuread_auth     = true           # reads/writes with my login instead of storage access key
   }
 }

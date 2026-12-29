@@ -1,1 +1,4 @@
-# Values worth printing after apply (app URL, registry name).
+output "app_url" {
+  description = "Public address of the app."
+  value       = module.container_app.app_url
+}
