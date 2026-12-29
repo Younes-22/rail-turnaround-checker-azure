@@ -14,3 +14,24 @@ variable "project" {
   type        = string
   default     = "rtc"
 }
+
+variable "environment" {
+  description = "Environment name, used in resource names, tags and the GitHub environment."
+  type        = string
+  default     = "prod"
+
+  validation {
+    condition     = contains(["dev", "prod"], var.environment)
+    error_message = "environment must be dev or prod."
+  }
+}
+
+variable "github_owner" {
+  description = "GitHub user or organisation that owns the repository."
+  type        = string
+}
+
+variable "github_repo" {
+  description = "GitHub repository name that is allowed to sign in to Azure."
+  type        = string
+}
