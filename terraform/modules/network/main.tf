@@ -28,6 +28,16 @@ resource "azurerm_subnet" "db" {
   resource_group_name  = var.resource_group_name
   virtual_network_name = azurerm_virtual_network.main.name
   address_prefixes     = [var.db_subnet_cidr]
+
+  # PostgreSQL gets a private address inside this subnet, which needs this delegation.
+  delegation {
+    name = "postgresql"
+
+    service_delegation {
+      name    = "Microsoft.DBforPostgreSQL/flexibleServers"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+    }
+  }
 }
 
 # Only the app subnet can reach the database. Azure allows all traffic inside a VNet
