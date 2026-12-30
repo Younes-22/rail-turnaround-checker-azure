@@ -4,7 +4,7 @@
 locals {
   github_issuer   = "https://token.actions.githubusercontent.com"
   github_audience = ["api://AzureADTokenExchange"]
-  github_repo     = "${var.github_owner}/${var.github_repo}"
+  github_repo     = "${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
 }
 
 # Used on pull requests to run `terraform plan`. Read-only.
@@ -82,6 +82,14 @@ resource "azurerm_role_assignment" "deploy_acr_push" {
 resource "azurerm_role_assignment" "deploy_state" {
   scope                = azurerm_storage_account.state.id
   role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_user_assigned_identity.github_deploy.principal_id
+  principal_type       = "ServicePrincipal"
+}
+
+# Terraform writes the database password into the vault. Contributor does not cover secrets.
+resource "azurerm_role_assignment" "deploy_key_vault_secrets" {
+  scope                = azurerm_resource_group.app.id
+  role_definition_name = "Key Vault Secrets Officer"
   principal_id         = azurerm_user_assigned_identity.github_deploy.principal_id
   principal_type       = "ServicePrincipal"
 }

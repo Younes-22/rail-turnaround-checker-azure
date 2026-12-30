@@ -88,6 +88,26 @@ variable "max_replicas" {
   }
 }
 
+variable "database_host" {
+  description = "Private address of the database server."
+  type        = string
+}
+
+variable "database_name" {
+  description = "Name of the database."
+  type        = string
+}
+
+variable "database_user" {
+  description = "Database user name."
+  type        = string
+}
+
+variable "database_password_secret_id" {
+  description = "Vault secret holding the database password."
+  type        = string
+}
+
 variable "alert_email" {
   description = "Address the restart alert emails."
   type        = string

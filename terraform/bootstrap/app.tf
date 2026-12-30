@@ -41,3 +41,12 @@ resource "azurerm_role_assignment" "app_acr_pull" {
   principal_id         = azurerm_user_assigned_identity.app.principal_id
   principal_type       = "ServicePrincipal"
 }
+
+# Read secrets from any vault in the app resource group. The vault is created later by the
+# root, so the role is given on the group.
+resource "azurerm_role_assignment" "app_key_vault_secrets" {
+  scope                = azurerm_resource_group.app.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.app.principal_id
+  principal_type       = "ServicePrincipal"
+}

@@ -35,6 +35,13 @@ resource "azurerm_container_app" "main" {
     identity = var.identity_id
   }
 
+  # The password comes from Key Vault, read with the app's identity.
+  secret {
+    name                = "database-password"
+    key_vault_secret_id = var.database_password_secret_id
+    identity            = var.identity_id
+  }
+
   ingress {
     external_enabled = true
     target_port      = var.target_port
@@ -55,6 +62,26 @@ resource "azurerm_container_app" "main" {
       image  = var.image
       cpu    = var.cpu
       memory = var.memory
+
+      env {
+        name  = "DATABASE_HOST"
+        value = var.database_host
+      }
+
+      env {
+        name  = "DATABASE_NAME"
+        value = var.database_name
+      }
+
+      env {
+        name  = "DATABASE_USER"
+        value = var.database_user
+      }
+
+      env {
+        name        = "DATABASE_PASSWORD"
+        secret_name = "database-password"
+      }
 
       # Container Apps ignores the HEALTHCHECK in the Dockerfile, so it needs its own probes.
       liveness_probe {

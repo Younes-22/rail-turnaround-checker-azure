@@ -2,3 +2,7 @@
 subscription_id = "00000000-0000-0000-0000-000000000000"
 github_owner    = "your-github-username"
 github_repo     = "your-repo-name"
+
+# Numeric IDs GitHub puts in the sign-in claim. Get them with: gh api repos/OWNER/REPO
+github_owner_id = "0"
+github_repo_id  = "0"

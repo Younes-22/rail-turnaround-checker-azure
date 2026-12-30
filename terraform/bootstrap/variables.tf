@@ -35,3 +35,13 @@ variable "github_repo" {
   description = "GitHub repository name that is allowed to sign in to Azure."
   type        = string
 }
+
+variable "github_owner_id" {
+  description = "Numeric ID of the GitHub owner. GitHub puts it in the sign-in claim."
+  type        = string
+}
+
+variable "github_repo_id" {
+  description = "Numeric ID of the GitHub repository. GitHub puts it in the sign-in claim."
+  type        = string
+}
